@@ -1,0 +1,260 @@
+#include <iostream>
+#include <vector>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <stdexcept>
+using namespace std;
+ 
+class Book
+{
+private:
+    int id;
+    string title;
+    string author;
+    bool available;
+ 
+public:
+    Book(int bookId, string bookTitle, string bookAuthor,
+         bool isAvailable = true)
+        : id(bookId), title(bookTitle),
+          author(bookAuthor), available(isAvailable) {}
+ 
+    int getId() const
+    {
+        return id;
+    }
+ 
+    bool isAvailable() const
+    {
+        return available;
+    }
+ 
+    void issue()
+    {
+        if (!available)
+            throw runtime_error("Book is already issued.");
+        available = false;
+    }
+ 
+    void returnBook()
+    {
+        if (available)
+            throw runtime_error("Book is already available.");
+        available = true;
+    }
+ 
+    void display() const
+    {
+        cout << "ID: " << id
+             << " | Title: " << title
+             << " | Author: " << author
+             << " | Status: "
+             << (available ? "Available" : "Issued")
+             << endl;
+    }
+ 
+    string toFileLine() const
+    {
+        // The sample data uses titles/authors without commas.
+        return to_string(id) + "," + title + "," +
+               author + "," + (available ? "1" : "0");
+    }
+};
+ 
+class Library
+{
+private:
+    vector<Book> books;
+    const string fileName = "books.txt";
+ 
+    Book& findBook(int id)
+    {
+        for (Book& book : books)
+        {
+            if (book.getId() == id)
+                return book;
+        }
+        throw runtime_error("Book ID not found.");
+    }
+ 
+public:
+    void loadBooks()
+    {
+        ifstream file(fileName);
+        if (!file)
+            return; // First run: file may not exist.
+ 
+        string line;
+        while (getline(file, line))
+        {
+            stringstream ss(line);
+            string idText, title, author, statusText;
+ 
+            if (getline(ss, idText, ',') &&
+                getline(ss, title, ',') &&
+                getline(ss, author, ',') &&
+                getline(ss, statusText, ','))
+            {
+                try
+                {
+                    int id = stoi(idText);
+                    bool available = (statusText == "1");
+                    books.emplace_back(id, title, author, available);
+                }
+                catch (const exception&)
+                {
+                    cout << "Skipping invalid saved record." << endl;
+                }
+            }
+        }
+    }
+ 
+    void saveBooks() const
+    {
+        ofstream file(fileName);
+        if (!file)
+            throw runtime_error("Unable to save book records.");
+ 
+        for (const Book& book : books)
+            file << book.toFileLine() << "\n";
+    }
+ 
+    void addBook(int id, const string& title,
+                 const string& author)
+    {
+        for (const Book& book : books)
+        {
+            if (book.getId() == id)
+                throw runtime_error("Book ID already exists.");
+        }
+ 
+        books.emplace_back(id, title, author);
+        saveBooks();
+        cout << "Book added successfully." << endl;
+    }
+ 
+    void listBooks() const
+    {
+        if (books.empty())
+        {
+            cout << "No books available." << endl;
+            return;
+        }
+ 
+        for (const Book& book : books)
+            book.display();
+    }
+ 
+    void searchBook(int id)
+    {
+        findBook(id).display();
+    }
+ 
+    void issueBook(int id)
+    {
+        findBook(id).issue();
+        saveBooks();
+        cout << "Book issued successfully." << endl;
+    }
+ 
+    void returnBook(int id)
+    {
+        findBook(id).returnBook();
+        saveBooks();
+        cout << "Book returned successfully." << endl;
+    }
+};
+ 
+int main()
+{
+    cout << "Student Name: Ishu Kumari" << endl;
+    Library library;
+    library.loadBooks();
+ 
+    int choice;
+ 
+    do
+    {
+        cout << "\n===== LIBRARY MANAGEMENT SYSTEM =====" << endl;
+        cout << "1. Add Book" << endl;
+        cout << "2. List Books" << endl;
+        cout << "3. Search Book" << endl;
+        cout << "4. Issue Book" << endl;
+        cout << "5. Return Book" << endl;
+        cout << "0. Exit" << endl;
+        cout << "Enter choice: ";
+ 
+        if (!(cin >> choice))
+        {
+            cin.clear();
+            cin.ignore(10000, '\n');
+            cout << "Please enter a valid number." << endl;
+            continue;
+        }
+ 
+        try
+        {
+            if (choice == 1)
+            {
+                int id;
+                string title, author;
+ 
+                cout << "Enter Book ID: ";
+                cin >> id;
+                cin.ignore(10000, '\n');
+ 
+                cout << "Enter Title: ";
+                getline(cin, title);
+ 
+                cout << "Enter Author: ";
+                getline(cin, author);
+ 
+                if (title.empty() || author.empty())
+                    throw runtime_error("Title and author cannot be empty.");
+ 
+                library.addBook(id, title, author);
+            }
+            else if (choice == 2)
+            {
+                library.listBooks();
+            }
+            else if (choice == 3)
+            {
+                int id;
+                cout << "Enter Book ID: ";
+                cin >> id;
+                library.searchBook(id);
+            }
+            else if (choice == 4)
+            {
+                int id;
+                cout << "Enter Book ID to issue: ";
+                cin >> id;
+                library.issueBook(id);
+            }
+            else if (choice == 5)
+            {
+                int id;
+                cout << "Enter Book ID to return: ";
+                cin >> id;
+                library.returnBook(id);
+            }
+            else if (choice == 0)
+            {
+                cout << "Exiting Library System." << endl;
+            }
+            else
+            {
+                cout << "Invalid menu choice." << endl;
+            }
+        }
+        catch (const exception& e)
+        {
+            cout << "Error: " << e.what() << endl;
+        }
+ 
+    } while (choice != 0);
+ 
+    return 0;
+}
